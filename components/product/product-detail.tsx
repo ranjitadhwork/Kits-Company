@@ -28,7 +28,7 @@ export function ProductDetail({ product }: { product: Product }) {
   function handleBuyNow() {
     startTransition(async () => {
       try {
-        await createCheckout(product.variantId!, quantity)
+        await createCheckout(product.slug, quantity)
       } catch (err) {
         console.error('Checkout failed', err)
       }

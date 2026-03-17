@@ -192,7 +192,7 @@ export function ProductCard({ product }: { product: Product }) {
         ) : (
           <Button
             className="mt-3 w-full rounded-full bg-foreground text-background hover:bg-foreground/90 text-xs tracking-widest uppercase"
-            onClick={() => startTransition(async () => await createCheckout(product.variantId!, 1))}
+            onClick={() => startTransition(async () => await createCheckout(product.slug, 1))}
             disabled={isPending}
           >
             {isPending ? 'Processing...' : 'Buy Now'}

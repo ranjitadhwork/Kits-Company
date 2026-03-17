@@ -1,37 +1,50 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { shopifyFetch, createCartMutation } from '@/lib/shopify'
+import { stripe } from '@/lib/stripe'
+import { getProductBySlug } from '@/lib/products'
 
-export async function createCheckout(variantId: string, quantity: number) {
-    if (!variantId) {
-        throw new Error('Product variant is missing')
+export async function createCheckout(slug: string, quantity: number) {
+    if (!slug) {
+        console.error('Checkout failed: Product slug is missing')
+        throw new Error('Product slug is missing')
+    }
+
+    const product = await getProductBySlug(slug)
+    if (!product) {
+        throw new Error('Product not found')
     }
 
     let checkoutUrl: string | undefined
 
     try {
-        const { body } = await shopifyFetch<any>({
-            query: createCartMutation,
-            variables: {
-                lines: [
-                    {
-                        merchandiseId: variantId,
-                        quantity,
+        const session = await stripe.checkout.sessions.create({
+            line_items: [
+                {
+                    price_data: {
+                        currency: 'usd',
+                        product_data: {
+                            name: product.name,
+                            description: product.shortDescription,
+                            images: [product.image],
+                        },
+                        unit_amount: Math.round(product.price * 100), // Stripe expects amounts in cents
                     },
-                ],
-            },
-            cache: 'no-store',
+                    quantity: quantity,
+                },
+            ],
+            mode: 'payment',
+            success_url: `${process.env.NEXT_PUBLIC_APP_URL}/checkout/success`,
+            cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/checkout/cancel`,
         })
 
-        checkoutUrl = body.data?.cartCreate?.cart?.checkoutUrl
+        checkoutUrl = session.url ?? undefined
 
         if (!checkoutUrl) {
-            console.error('Shopify user errors:', body.data?.cartCreate?.userErrors)
-            throw new Error('Failed to create checkout session')
+            throw new Error('Failed to create checkout session URL')
         }
     } catch (err: any) {
-        console.error('Checkout error:', err)
+        console.error('Stripe checkout error:', err)
         throw new Error('Failed to prepare checkout')
     }
 
